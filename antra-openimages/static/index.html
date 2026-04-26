@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="lt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Antra — klasifikacija ir panašumas</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 900px;
+        padding: 20px;
+        line-height: 1.45;
+      }
+      h1 {
+        font-size: 1.25rem;
+      }
+      section {
+        border: 1px solid #8884;
+        border-radius: 10px;
+        padding: 14px;
+        margin: 14px 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #0001;
+        padding: 10px;
+        border-radius: 8px;
+      }
+      button {
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #8886;
+        background: #06c;
+        color: #fff;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      input[type="number"] {
+        width: 90px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Antra užduotis — REST API demo</h1>
+    <p>
+      Jei atidarote failą tiesiai iš disko, naršyklė blokuoja <code>fetch</code>. Paleiskite API ir atverkite šį
+      puslapį per serverį: <code>http://127.0.0.1:8000/static/index.html</code>
+    </p>
+
+    <section>
+      <h2>Klasifikacija (<code>POST /predict</code>)</h2>
+      <div class="row">
+        <input id="predictFile" type="file" accept="image/*" />
+        <button id="predictBtn" type="button">Siųsti</button>
+      </div>
+      <pre id="predictOut">(tuščia)</pre>
+    </section>
+
+    <section>
+      <h2>Panašumas (<code>POST /similarity</code>)</h2>
+      <div class="row">
+        <input id="simFile" type="file" accept="image/*" />
+        <label>top_k <input id="topK" type="number" min="1" max="50" value="8" /></label>
+        <button id="simBtn" type="button">Siųsti</button>
+      </div>
+      <pre id="simOut">(tuščia)</pre>
+    </section>
+
+    <script>
+      const API_BASE = `${location.protocol}//${location.host}`;
+
+      async function postFile(url, file, extraQuery = "") {
+        const fd = new FormData();
+        fd.append("file", file, file.name || "upload.jpg");
+        const res = await fetch(`${url}${extraQuery}`, { method: "POST", body: fd });
+        const text = await res.text();
+        let json = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          // ignore
+        }
+        if (!res.ok) {
+          throw new Error(`${res.status} ${res.statusText}: ${text}`);
+        }
+        return json ?? text;
+      }
+
+      document.getElementById("predictBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("predictBtn");
+        const out = document.getElementById("predictOut");
+        const f = document.getElementById("predictFile").files[0];
+        if (!f) {
+          out.textContent = "Pasirinkite vaizdą.";
+          return;
+        }
+        btn.disabled = true;
+        out.textContent = "Kraunama...";
+        try {
+          const data = await postFile(`${API_BASE}/predict`, f);
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (e) {
+          out.textContent = String(e);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("simBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("simBtn");
+        const out = document.getElementById("simOut");
+        const f = document.getElementById("simFile").files[0];
+        const topK = Number(document.getElementById("topK").value || 8);
+        if (!f) {
+          out.textContent = "Pasirinkite vaizdą.";
+          return;
+        }
+        btn.disabled = true;
+        out.textContent = "Kraunama...";
+        try {
+          const data = await postFile(`${API_BASE}/similarity`, f, `?top_k=${encodeURIComponent(topK)}`);
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (e) {
+          out.textContent = String(e);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
